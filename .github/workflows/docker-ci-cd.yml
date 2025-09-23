@@ -1,0 +1,35 @@
+name: CI/CD con Docker   # Nombre del workflow, aparecerá así en GitHub Actions
+on:
+  push:
+    branches: [ "main" ]   # Este workflow se ejecuta cuando haces push a la rama "main"
+jobs:
+  build_and_push:          # Nombre del job
+    runs-on: ubuntu-latest # El job se ejecuta en un runner de GitHub con Ubuntu
+    permissions:           # Permisos que se dan al job
+      contents: read       # Permiso de solo lectura al código fuente del repo
+      packages: write      # Permiso para publicar imágenes en GitHub Packages (GHCR)
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+        # Baja el código de tu repo al runner, para que Docker pueda construir la imagen
+      - name: Configurar metadatos de la imagen Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+        # Genera automáticamente etiquetas (tags) y labels para la imagen
+      - name: Iniciar sesión en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        # Hace login en GitHub Container Registry (GHCR) usando tu GITHUB_TOKEN
+        # Necesario para poder subir la imagen al registro
+      - name: Construir y publicar la imagen Docker
+        uses: docker/build-push-action@v5
+        with:
+          context: .                        # Usa el Dockerfile y archivos desde el directorio raíz del repo
+          push: true                        # Indica que debe subir (push) la imagen al registro
+          tags: ${{ steps.meta.outputs.tags }}    # Usa las etiquetas generadas automáticamente
+          labels: ${{ steps.meta.outputs.labels }} # Aplica metadatos (autor, fecha, etc.) como labels
